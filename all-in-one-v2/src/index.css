@@ -1,0 +1,229 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: 0 0% 99%;
+  --foreground: 222 21% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 21% 10%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 21% 10%;
+  --primary: 21 100% 50%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 24 33% 97%;
+  --secondary-foreground: 222 21% 10%;
+  --muted: 210 20% 97%;
+  --muted-foreground: 215 16% 46%;
+  --accent: 21 100% 96%;
+  --accent-foreground: 21 100% 42%;
+  --destructive: 0 68% 57%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 156 76% 36%;
+  --success-foreground: 0 0% 100%;
+  --warning: 38 92% 50%;
+  --warning-foreground: 30 60% 14%;
+  --info: 192 91% 36%;
+  --info-foreground: 0 0% 100%;
+  --border: 220 20% 93%;
+  --input: 220 18% 89%;
+  --ring: 21 100% 50%;
+  --chart-1: 21 100% 50%;
+  --chart-2: 192 91% 36%;
+  --chart-3: 156 76% 36%;
+  --chart-4: 38 92% 50%;
+  --chart-5: 262 70% 58%;
+  --radius: 1rem;
+  --font-heading: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --brand-primary: #FF5A00;
+  --brand-primary-fg: #FFFFFF;
+  --brand-primary-hover: #E04F00;
+  --brand-primary-light: #FF7A33;
+  --brand-primary-deep: #B53E00;
+  --brand-primary-hero: #7C2D12;
+  --brand-primary-soft: #FFF1E8;
+  --brand-primary-tint: rgba(255, 90, 0, 0.12);
+  --brand-primary-hsl: 21 100% 50%;
+  --brand-secondary: #0891B2;
+  --brand-secondary-fg: #FFFFFF;
+  --brand-secondary-tint: rgba(8, 145, 178, 0.12);
+  --brand-surface-accent: #FFF1E8;
+  --brand-accent-fg: #C2410C;
+  --brand-sidebar-bg: #FFFFFF;
+  --brand-sidebar-fg: #0F172A;
+  --brand-sidebar-muted: #64748B;
+  --brand-sidebar-border: #E2E8F0;
+  --brand-sidebar-active-bg: rgba(255, 90, 0, 0.1);
+  --brand-sidebar-active-fg: #FF5A00;
+  --brand-sidebar-hover-bg: rgba(15, 23, 42, 0.04);
+}
+
+.dark {
+  --background: 222 34% 7%;
+  --foreground: 214 30% 96%;
+  --card: 222 28% 11%;
+  --card-foreground: 214 30% 96%;
+  --popover: 222 28% 12%;
+  --popover-foreground: 214 30% 96%;
+  --primary: 21 100% 56%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 222 22% 16%;
+  --secondary-foreground: 214 30% 96%;
+  --muted: 222 22% 16%;
+  --muted-foreground: 217 15% 65%;
+  --accent: 21 45% 18%;
+  --accent-foreground: 21 100% 72%;
+  --destructive: 0 65% 56%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 156 62% 44%;
+  --success-foreground: 222 44% 8%;
+  --warning: 38 90% 56%;
+  --warning-foreground: 30 60% 10%;
+  --info: 192 80% 50%;
+  --info-foreground: 222 44% 8%;
+  --border: 222 20% 19%;
+  --input: 222 20% 22%;
+  --ring: 21 100% 56%;
+  --chart-1: 21 100% 56%;
+  --chart-2: 192 80% 52%;
+  --chart-3: 156 62% 46%;
+  --chart-4: 38 90% 58%;
+  --chart-5: 262 70% 66%;
+}
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
+  --color-warning: hsl(var(--warning));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-info: hsl(var(--info));
+  --color-info-foreground: hsl(var(--info-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-chart-1: hsl(var(--chart-1));
+  --color-chart-2: hsl(var(--chart-2));
+  --color-chart-3: hsl(var(--chart-3));
+  --color-chart-4: hsl(var(--chart-4));
+  --color-chart-5: hsl(var(--chart-5));
+
+  --radius-sm: calc(var(--radius) - 8px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 6px);
+  --radius-3xl: calc(var(--radius) + 12px);
+
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
+
+  --shadow-card: 0 1px 2px rgba(23, 32, 51, 0.04), 0 10px 30px -18px rgba(23, 32, 51, 0.22);
+  --shadow-float: 0 18px 50px -18px color-mix(in srgb, var(--brand-primary) 38%, transparent);
+  --shadow-nav: 0 -1px 0 rgba(23, 32, 51, 0.06), 0 -12px 30px -24px rgba(23, 32, 51, 0.28);
+}
+
+@layer base {
+  * {
+    border-color: hsl(var(--border));
+  }
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+  }
+}
+
+.safe-top { padding-top: max(env(safe-area-inset-top, 0px), 16px); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.tnum { font-variant-numeric: tabular-nums; }
+.app-surface { background-image: radial-gradient(120% 60% at 50% -10%, hsl(var(--primary) / 0.06), transparent 60%); }
+.glass { background: hsl(var(--card) / 0.85); backdrop-filter: saturate(1.6) blur(16px); }
+.press { transition: transform 0.16s ease, box-shadow 0.16s ease; }
+.press:active { transform: scale(0.975); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop { 0% { opacity: 0; transform: scale(0.92); } 65% { opacity: 1; transform: scale(1.02); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+.anim-rise { animation: rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.anim-fade { animation: fade 0.35s ease-out both; }
+.anim-pop { animation: pop 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.shimmer {
+  background: linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--border)) 50%, hsl(var(--muted)) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+
+/* GanacsiPro Business Portal utilities */
+:root {
+  --shadow-raised: 0 8px 24px -6px rgba(16, 24, 40, 0.12);
+}
+.dark {
+  --shadow-raised: 0 12px 28px -6px rgba(0, 0, 0, 0.45);
+}
+.gp-card {
+  border-radius: 0.75rem;
+  border: 1px solid hsl(var(--border));
+  background-color: hsl(var(--card));
+  box-shadow: var(--shadow-card);
+}
+.gp-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: hsl(var(--muted-foreground));
+}
+.gp-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    background-image: none !important;
+  }
+}

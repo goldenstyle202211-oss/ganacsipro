@@ -1,0 +1,355 @@
+🏢 GANACSIPRO — FULL BUILD SPEC (Business Management Portal)
+Tagline: "Your Business. Under Control." Nooca: Multi-tenant business management web portal (POS + Inventory + Finance + HR + Reports + AI) Luqad: Ingiriisi (UI), taageero EN/SO Currency: USD base, SOS (Sh 570), SLS (Sl 8500), EUR, GBP, AED Goobta: Somaliland / Soomaaliya — mobile money (Zaad, eDahab) waa payment methods
+
+1. TECH STACK
+React 19 + Vite
+TanStack Router (file-based routes)
+Tailwind CSS (design tokens in CSS variables)
+shadcn/ui (Radix primitives) + lucide-react icons
+recharts (charts) · sonner (toasts) · framer-motion
+react-hook-form + zod · date-fns · moment
+@hello-pangea/dnd · html2canvas + jspdf
+Xogta: demo seed data (in-memory, deterministic, NOW = 2026-11-05) + localStorage session (ganacsipro.session.v1). Ma jiro backend/database — dhammaan tirooyinka waxaa laga xisaabiyaa records-ka.
+
+2. DESIGN SYSTEM — COLORS (muhiim!)
+Faylka: src/index.css (tokens) + tailwind.config.js (mapping). Marnaba ha isticmaalin bg-white, text-gray-500, #hex toos JSX dhexdiisa — token classes kaliya.
+
+Light mode (:root)
+Token	HSL	≈ HEX	Isticmaalka
+--background	220 33% 98%	#F8F9FC	bogga background
+--foreground	222 39% 14%	#161E32	text main
+--card	0 0% 100%	#FFFFFF	kaadhadhka
+--primary	220 87% 51%	#155EEF	brand blue, buttons
+--primary-foreground	0 0% 100%	#FFFFFF	text on blue
+--secondary / --muted	214 40% 96%	#F1F4F9	hover, chips
+--muted-foreground	218 11% 46%	#697586	label/secondary text
+--accent	220 90% 96%	#EFF4FF	active nav
+--accent-foreground	220 87% 45%	#1050D6	active nav text
+--border	214 33% 93%	#E7ECF3	card/table borders
+--input	214 33% 91%	#E3E9F1	input border
+--ring	220 87% 51%	#155EEF	focus ring
+--destructive	0 68% 56%	#DB4343	errors, overdue
+--success	152 76% 36%	#16A260	paid, profit, present
+--warning	38 92% 50%	#F59F0A	pending, partial, low stock
+--info	192 91% 36%	#088EAF	info, purchases, shipped
+Dark mode (.dark)
+--background 222 39% 7% (#0B0F19) · --card 222 33% 10% (#111620) · --primary 218 90% 60% (#3D81F5) · --foreground 210 40% 96% · --muted-foreground 217 15% 65% · --border 222 24% 18% · --success 152 60% 42% · --warning 38 85% 55% (foreground = #161E32) · --info 192 80% 45% · --destructive 0 62% 52%
+
+Chart colors
+--chart-1 primary blue · --chart-2 cyan/info · --chart-3 green · --chart-4 amber · --chart-5 purple (264 60% 58% / dark 66%)
+
+Brand accents (hardcoded, allowed)
+Navy panel (auth split screen): #0B1B3F
+Purple tone: #7C3AED
+Amber text on light: #B45309
+Fonts
+--font-heading: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;  /* 500–800 */
+--font-body:    "Inter", ui-sans-serif, system-ui, sans-serif;              /* 400–700 */
+--font-display: same as heading
+Google Fonts link: Inter:wght@400;500;600;700 + Plus+Jakarta+Sans:wght@500;600;700;800. body = font-body antialiased, h1–h6 = font-heading tracking-tight.
+
+Radius / shadows
+--radius: 0.875rem (14px)  → rounded-lg = 14px, rounded-md = 12px, rounded-sm = 10px
+rounded-xl = 12px (cards)   rounded-full = badges/pills
+shadow-card   = 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.03)
+shadow-raised = 0 8px 24px -6px rgba(16,24,40,.12)   (hover states, dropdowns)
+Custom utility classes (@layer components)
+.gp-card   → rounded-xl border border-border bg-card shadow-card
+.gp-label  → block text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground
+.gp-scroll → overflow-x-auto + thin 8px scrollbar rounded-full bg-border
+.tabular   → font-variant-numeric: tabular-nums   (ALL money/number cells)
+Animation: animate-fade-up (0.35s cubic-bezier(.16,1,.3,1), translateY 6px→0).
+
+Status badge colors (statusTone())
+Tone	Statuses	Style
+green	paid, active, approved, completed, received, present, delivered, posted, resolved, confirmed, closed, in stock, success, accepted, done	bg-success/10 text-success border-success/20
+red	unpaid, overdue, rejected, cancelled, failed, absent, expired, out of stock, no show, void	bg-destructive/10 text-destructive border-destructive/20
+amber	partial, pending, trial, late, in progress, in transit, draft, on leave, low stock, review, requested	bg-warning/10 text-[#B45309] dark:text-warning
+blue	shipped, dispatched, open, sent, new, scheduled, assigned	bg-primary/10 text-primary
+cyan	confirmed, processing	bg-info/10 text-info
+purple	(custom)	bg-[#7C3AED]/10 text-[#7C3AED]
+gray	default	bg-muted text-muted-foreground
+Badge shape: inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap + dot h-1.5 w-1.5 rounded-full of the tone color.
+
+KPI card tones
+blue = bg-primary/10 text-primary · green = bg-success/10 · amber = bg-warning/10 text-[#B45309] · red = bg-destructive/10 · cyan = bg-info/10 · purple = bg-[#7C3AED]/10
+
+3. APP SHELL / LAYOUT
+┌────────────┬────────────────────────────────────────────┐
+│ SIDEBAR    │ TOP HEADER (sticky, h-16, bg-card/85 blur) │
+│ 260px      ├────────────────────────────────────────────┤
+│ (76px      │ MAIN  max-w-[1560px] px-4/6/8 py-5/6       │
+│ collapsed) │       └ PermissionGate > <Outlet/>         │
+│            ├────────────────────────────────────────────┤
+│            │ FOOTER 11px centered muted                 │
+└────────────┴────────────────────────────────────────────┘
+Sidebar (bg-card, fixed, border-r, z-40)
+Brand block (h-16): 36×36 rounded-[10px] bg-primary square with letter "G" white extrabold + "GanacsiPro" (15px extrabold) + "BUSINESS PORTAL" (10px uppercase tracking-[0.14em], muted).
+Search menu input (h-9, bg-muted/60, borderless, search icon left, X clear).
+Nav groups (collapsible accordion). Group = icon 4×4 + label + ChevronRight rotate on open. Item row = rounded-lg px-3 py-2 text-sm, active = bg-primary/10 font-semibold text-primary. Auto-opens the group of the current route; default open: dashboard + sales.
+Collapsed mode: icons only, tooltips.
+Filters items by role (can(moduleKey)).
+Top header
+Left: mobile menu (lg:hidden), sidebar collapse toggle (PanelLeftClose/Open), breadcrumb Business / Group / Item (11px) + org name (13px semibold).
+Right: global search (w-56→64, dropdown 6 results with group tag), branch switcher Select (Building2 icon, "All branches"), Create button (primary, Plus icon, dropdown: New sale / Open POS / Add product / New purchase / Add customer / Record expense), notification bell with unread dot → /business/notifications, language toggle (EN/SO, Globe), theme toggle (Sun/Moon), user menu (avatar initials, name, role → My profile, Settings, Sign out).
+Mobile (≤1024px)
+Sidebar → Sheet drawer (w-[276px], side=left), opened by hamburger. Main padding px-4 py-5. All tables scroll horizontally inside .gp-scroll. KPI grid sm:grid-cols-2 xl:grid-cols-4. Two-column layouts collapse to one.
+
+Boot / guard
+While booting → skeleton shell (sidebar block + header + 4 KPI skeletons + chart block). Not signed in → redirect /business/login. Signed in but no org → /business/select-organization. Module not allowed by role → "No access" card with lock icon.
+
+4. PAGE TEMPLATES (dhamaan bogagga waxay raacaan 6 template)
+T1 — TABLE MODULE PAGE (90% bogagga)
+PageHeader
+  breadcrumb (group name, 11px uppercase muted)
+  h1 title (24px bold heading font)
+  description (14px muted, 1 line)
+  actions: [Date range Select: All time/7/30/90] [headerActions buttons] [+ Primary Create]
+KPI row (optional): 4 × KPICard (label, value, change arrow %, icon tile, footnote)
+Charts row (optional): 2 × ChartCard (lg:grid-cols-2, or span-2 full width)
+Extra block (optional custom component)
+DataTable (card)
+  toolbar row: search input (left) + filter Selects (All status / All payment method …) + column-hide menu + CSV export
+  thead: 11-12px uppercase tracking-wide muted, right-align money cols
+  row: h≈52px, border-b, hover:bg-muted/40, cursor-pointer if rowTo
+  money cells: .tabular right aligned
+  status column: StatusBadge
+  last column: ⋯ row-actions dropdown
+  footer: "Showing 1–8 of 42" + page size + ChevronLeft/Page x of y/ChevronRight
+Create dialog (modal, sm:max-w-lg): title = action label, description muted, fields stacked space-y-3, labels 13px, inputs h-10, footer Cancel(outline) + Save(primary).
+
+T2 — DASHBOARD (/business/dashboard)
+Greeting header (Good morning, Abdiqani — hour-based), subtitle shows live counts, actions: date range, Customize dropdown (toggle 9 widgets with checkboxes), primary "New sale". Widgets: kpis (8 cards), salesTrend (2-col area chart, 14 days), paymentMix (donut + legend), revenueVsExpenses (grouped bars), profitTrend (line), categories (horizontal bars), topProducts (ranked list with progress bars), alerts ("Needs attention" list, max 7, arrow links), activity (feed of recent sales/purchases/expenses/employees with +/- amounts).
+
+T3 — DETAIL PAGE (sale invoice, product, customer/supplier, employee, branch)
+Back link → title + reference number + StatusBadge → action buttons (Print, Download PDF, Record payment, Edit) → 2–4 KPI tiles → two-column: left = line items table + totals block (subtotal, discount, tax, total, paid, balance); right = meta card (customer, salesperson, branch, date, due date, payment method, channel, note) → timeline/history (payments, stock movements).
+
+T4 — FULL-PAGE FORM (product, sale workspace, purchase, supplier, customer, expense, employee, asset, branch, journal entry)
+RecordFormPage pattern: PageHeader with Cancel + Save → gp-card sections (grid sm:grid-cols-2, gap-4), section heading 14px semibold + description → required fields marked with red * → sticky footer actions on long forms. Line-item forms: product search bar, item rows (product, qty, price, discount, tax, line total, delete), right sticky summary card (totals + payment + Save).
+
+T5 — POS TERMINAL (full-screen, no PageHeader)
+Layout xl:grid-cols-[1fr_370px]:
+
+Left card: search input ("Scan barcode or search products (Enter to add first match)") + category Select; product grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4, tiles = rounded-xl border, 14px tall muted initials block, 2-line name (12px), price bold primary + "N left"; disabled+opacity-40 when out of stock; max-h-[560px] scroll.
+Right column: customer Select card, cart list (qty −/+ buttons h-6, line total, trash), totals block (subtotal/tax/total), payment method grid grid-cols-3 (Cash, Zaad, eDahab, Bank Transfer, Card, Credit), big Charge button, Hold cart + Cash register buttons.
+Header: salesperson Select, Hold, Cash register.
+T6 — AUTH (split screen)
+grid lg:grid-cols-[1.05fr_1fr], full height.
+
+Left (hidden <lg, bg-[#0B1B3F] text-white p-10): logo "G" + GanacsiPro; headline "Your Business. Under Control." (38px extrabold, leading-1.1); paragraph about Somalliland/Somalia, USD/SOS/SLS; 3 feature rows (icon tile bg-white/10 36×36, title semibold 14px, text 13px white/55); bottom strip "Multi-tenant · Zaad · eDahab · Bank · Card · EN/SO" (11px white/40).
+Right: small top bar (mobile logo, "Business Portal", 12px muted) → centered max-w-[420px]: title 27px bold, subtitle 14px muted, form mt-7, footer link centered.
+5. ROUTE MAP — DHAMAAN BOGAGGA (130)
+Sidebar wuxuu leeyahay 22 group. Route pattern: /business/<module>/<page>. Module pages waxaa maamula resolveModule("sales/all") → configuration object (title, description, kpis, columns, filters, actions, create form, charts).
+
+5.1 Overview
+Route	Bog	Content
+/	redirect	→ /business/dashboard
+/business/dashboard	Dashboard	T2 (widgets kor ku xusan)
+5.2 SALES (Sales group, icon ShoppingCart)
+Route	Bog	Table columns	Filters / Actions
+/sales/all	All sales	Invoice (+customer), Date, Salesperson, Branch, Subtotal, Discount, Total, Paid, Balance, Status	Filters: status, paymentMethod, branchName · Actions: Record payment (amount input), Cancel sale · KPI: Sales in range, Revenue, Collected, Outstanding · Row → detail
+/sales/new	New sale workspace	header actions "Open sale workspace"	T4 line-item form
+/sales/detail/:id	Invoice detail	customer, salesperson, branch, status header, items table, totals, payments	Print / PDF / Record payment
+/sales/invoices	Invoices	Invoice (+customer), Issued, Due, Total, Paid, Balance, Status	KPI: Invoices, Paid, Partial, Unpaid value · Record payment
+/sales/quotations	Quotations	Quote (+customer), Date, Valid until, Subtotal, Tax, Total, Status	KPI: Quotations, Pending, Accepted, Value · Action: Convert to sale
+/sales/returns	Sales returns	Return (+reason), Invoice, Customer, Amount, Refund, Restock(Yes/No), Status	Filters: status, reason, refundMethod · Approve / Reject
+/sales/payments	Sales payments	Payment (+invoice), Customer, Date, Amount, Method, Recorded by, Status	KPI: Payments, Collected, Cash, Mobile money (Zaad+eDahab)
+/sales/cash-register	Cash register	Custom: open drawer session, opening float, cash in/out, expected vs actual, close & variance	
+/pos/sessions	POS sessions	Opened by, Opened, Closed, Opening, Expected, Actual, Status	header action: Open terminal
+5.3 POINT OF SALE
+Route	Bog
+/pos/terminal	T5 POS terminal
+5.4 PRODUCTS (icon Package)
+Route	Bog	Notes
+/products/all	All products	Name(+SKU), Category, Brand, Unit, Cost, Price, Stock, Status · filters categoryName/brand/stockStatus · row → product detail
+/products/add	Add product	T4 form: name*, SKU (auto if empty), barcode, category, brand, unit, supplier, description, cost price, selling price, wholesale price, tax rate, opening stock, reorder level, status
+/products/detail/:id	Product detail	Images/initials, price tiles, stock by warehouse, price lists, stock movements, barcode, edit/print barcode
+/products/categories	Categories	name*, code, parent
+/products/brands	Brands	name*, country
+/products/variants	Variants	product*, variant name*, SKU, price
+/products/units	Units of measure	name*, short code
+/products/price-lists	Price lists	name*, description, multiplier, scope, effective-from, products count
+/products/barcode-generator	Barcode generator	custom: pick product → barcode SVG preview → print sheet
+5.5 INVENTORY (icon Boxes) — 12 bogag
+Route	Bog	Content
+/inventory/overview	Inventory overview	KPI stock value/low/out/warehouses + charts: value by category (horizontal bars), movement mix (donut+legend)
+/inventory/stock	Stock by warehouse	Product, Warehouse, On hand, Reserved, Available, Value
+/inventory/movements	Stock movements	Date, Product, Type (In/Out/Transfer/Adjustment), Qty, Warehouse, Reference
+/inventory/adjustments	Stock adjustments	+ create dialog: product*, direction*(Increase/Decrease), qty*, reason* (needs approval)
+/inventory/transfers	Warehouse transfers	from*-to*, items, qty; statuses Requested/Dispatched/Received
+/inventory/warehouses	Warehouses	name*, code, manager, capacity, branch, status
+/inventory/stock-counts	Stock counts	warehouse*, counters; variance review
+/inventory/low-stock	Low stock	at or below reorder level
+/inventory/out-of-stock	Out of stock	available = 0
+/inventory/batches	Batches	batch no, product, mfg date, expiry, qty, supplier
+/inventory/expiry	Expiry tracking	expired vs expiring in 30/60/90 days
+/inventory/valuation	Inventory valuation	weighted average cost per product/warehouse
+5.6 PURCHASES (icon Truck)
+Route	Bog	Notes
+/purchases/all	All purchases	Reference, Supplier, Date, Warehouse, Total, Paid, Balance, Status
+/purchases/new	New purchase	T4: supplier, warehouse, date, reference, items (product/qty/cost/discount/tax), note, paid amount → posts to stock on receive
+/purchases/orders	Purchase orders	approval status + expected delivery
+/purchases/receiving	Receiving	expected vs received qty (stock only + for received)
+/purchases/returns	Purchase returns	credit/refund tracking
+/purchases/payments	Supplier payments	method, account, supplier
+5.7 SUPPLIERS (icon Contact)
+Route	Bog	Notes
+/suppliers/all	Suppliers	Name, Contact, Phone, Group, Balance, Status · row → detail
+/suppliers/add	Add supplier	name*, contact, phone*, email, category, payment terms (Net 15/30/45/60), group, opening balance, address
+/suppliers/groups	Supplier groups	name, suppliers count, payment terms
+/suppliers/statements	Supplier statements	balance + statement history
+/suppliers/detail/:id	Supplier detail	T3 + purchases + payments + debt ledger
+5.8 CUSTOMERS (icon Users) — same shape
+/customers/all · /customers/add (name*, phone*, email, group, credit limit, address, opening balance) · /customers/groups (name, discount %, price list) · /customers/loyalty (points, tier: Bronze/Silver/Gold/Platinum) · /customers/statements · /customers/detail/:id
+
+5.9 DEBTS (icon HandCoins)
+Route	Bog
+/debts/overview	Receivables vs payables, ageing chart (0-30/31-60/61-90/90+)
+/debts/receivables	Customer invoices with balance · Action: Record payment
+/debts/payables	Supplier bills owed
+/debts/payments	Payment allocations
+/debts/ledger	Immutable movement history
+/debts/overdue	Past due date, highest balance first
+5.10 FINANCE (icon Wallet) — 12 bogag
+/finance/overview (income, expenses, profit, account balances) · /finance/accounts (+ create: name*, type* Cash/Bank/Mobile Money, opening, currency USD/SOS/SLS) · /finance/transactions · /finance/transfers (from*, to*, amount*, fee) · /finance/cashbook (custom: date-runs, receipts/payments, running balance) · /finance/journal-entries (custom: debit/credit lines, must balance, post) · /finance/general-ledger (account picker + movements) · /finance/trial-balance (debits=credits) · /finance/profit-loss · /finance/balance-sheet · /finance/cash-flow · /finance/financial-periods (close month, reopen with auth)
+
+5.11 EXPENSES (icon Receipt)
+/expenses/all · /expenses/add (T4: date, category, amount, account, paid to, reference, note, receipt upload) · /expenses/categories (name, budget, spent) · /expenses/approvals (Pending → Approve/Reject)
+
+5.12 EMPLOYEES (icon UserCog)
+/employees/all · /employees/add (name*, job title*, employee ID, department, branch, employment type Full-time/Contract/Part-time, phone*, email, address, start date, basic salary USD, emergency contact) · /employees/departments · /employees/roles (read-only role list + modules) · /employees/permissions (permission matrix: groups Sales/Inventory/Purchases/Finance/People/Administration × checkboxes per role) · /employees/detail/:id (T3)
+
+5.13 ATTENDANCE (icon CalendarCheck)
+/attendance/overview (in today, late, on leave) · /attendance/records · /attendance/check-in-out (custom: big clock, employee select, Check in/out button, today's log) · /attendance/shifts (+ create: name*, start 08:00, end 16:00) · /attendance/leave-requests (Approve/Reject) · /attendance/attendance-reports
+
+5.14 PAYROLL (icon Banknote)
+/payroll/overview (+ create run: period YYYY-MM*) · /payroll/salary-structures · /payroll/runs (Calculate → Review → Approve → Pay) · /payroll/payslips · /payroll/advances · /payroll/commissions · /payroll/payments
+
+5.15 ASSETS (icon Briefcase)
+/assets/all · /assets/add (name*, code, category Vehicles/Equipment/IT Equipment/Facilities, purchase cost, assigned to, condition Excellent/Good/Needs Service, depreciation method, useful life) · /assets/categories · /assets/assignments · /assets/maintenance · /assets/warranties · /assets/depreciation
+
+5.16 SERVICES (icon Wrench)
+/services/all (+ create: name*, category, price, duration) · /services/categories · /services/bookings · /services/orders (progress %) · /services/assignments · /services/reviews (star ratings)
+
+5.17 TASKS (icon ListChecks)
+/tasks/all (+ create: title*, assign to, priority High/Medium/Low, due date, description) · /tasks/my-tasks · /tasks/assigned · /tasks/calendar (month grid, tasks by due date) · /tasks/reminders
+
+5.18 REPORTS (icon BarChart3) — 14 bogag, dhammaan laga xisaabiyaa transactions
+/reports/overview (hub cards) · /reports/sales · /reports/profitability · /reports/inventory · /reports/purchases · /reports/customers · /reports/suppliers · /reports/expenses · /reports/finance · /reports/debts · /reports/employees · /reports/payroll · /reports/branches · /reports/tax (VAT 5%)
+
+5.19 AI ASSISTANT (icon Sparkles)
+/ai-assistant/chat (custom chat: message bubbles, suggested prompts, streaming answer computed from data) · /ai-assistant/insights (auto observations on sales/stock/cash/people) · /ai-assistant/recommendations (suggested actions with data behind) · /ai-assistant/history (stored on device)
+
+5.20 OPERATIONS (group "Operations", icon Building2)
+/notifications (custom list: type filters, mark read/unread, grouped today/earlier) · /activity-log (audit trail table: user, action, module, record, date, IP, device) · /branches/all · /branches/add (name*, code*, city, manager, phone, address) · /branches/detail/:id (branch stats, stock, staff) · /team/members · /team/invitations (+ invite: email*, role, branch) · /team/access-control (role × module matrix + branch restrictions)
+
+5.21 SUBSCRIPTION (icon CreditCard)
+/subscription/overview · /subscription/plans (plan cards: Starter/Growth/Business/Enterprise with price, limits, features, "Current plan") · /subscription/invoices · /subscription/payments · /subscription/usage (progress bars vs limits)
+
+5.22 SETTINGS (icon Settings) — 14
+business-profile · general (timezone Africa/Mogadishu, language, date format DD/MM/YYYY, number format, default branch, fiscal year) · branches · currency (base USD, secondary SOS/SLS, symbol, decimals) · exchange-rates · tax (VAT 5%, inclusive toggle, effective date) · invoice (prefix INV, next number, footer, terms, show logo) · receipt (Thermal 80mm, paper size, message, show tax, printer) · payment-methods · notifications (email/push/inApp/sms + lowStock/overdueDebts/dailySummary toggles) · security (2FA, session timeout, password policy, login history) · integrations (connected services list) · backup (frequency, retention, last backup, location, size, status) · preferences (density Comfortable, sidebar Expanded, landing page, week start Saturday)
+
+5.23 ACCOUNT
+/profile (avatar initials, name, title, email, phone, branch, role, edit form, change password, language, theme) · /support (FAQ accordion, contact channels card, ticket form, ticket history)
+
+5.24 AUTH (ma jiraan sidebar)
+Route	Bog
+/business/login	Email + password, "Remember me", Forgot password link, demo accounts chips
+/business/verify	6-digit OTP input (input-otp), resend timer
+/business/forgot-password	Email → success message always generic
+/business/reset-password	New password + confirm
+/business/select-organization	Org cards (name, initials, plan, role) → choose workspace
+/business/* fallback	"Page not found" card ("The module … is not part of this workspace or is not available for your role")
+6. DEMO ACCOUNTS & ROLES (login)
+Email	Password	Name	Role	Orgs
+owner@ganacsipro.so	ganacsi2026	Abdiqani Farah (Managing Director)	Business Owner	3 (Owner/Manager/Accountant)
+manager@ganacsipro.so	ganacsi2026	Amina Yusuf (Branch Manager)	Manager	1
+accountant@ganacsipro.so	ganacsi2026	Mohamed Jama (Senior Accountant)	Accountant	1
+cashier@ganacsipro.so	ganacsi2026	Fadumo Ali (Cashier)	Cashier	1
+Doorar: Business Owner, Business Admin, Manager, Accountant, Cashier, Salesperson, Inventory Manager, HR Manager, Custom Role.
+
+Module access matrix (muhiim — sidebar-ka ayay go'aamisaa):
+
+Owner / Admin  → ALL 27 modules
+Manager        → all except subscription
+Accountant     → dashboard, sales, purchases, suppliers, customers, debts, finance,
+                 expenses, reports, notifications, activity, ai, tasks, products, profile, support
+Cashier        → dashboard, sales, pos, products, customers, notifications, tasks, profile, support
+Salesperson    → dashboard, sales, pos, products, customers, tasks, notifications, profile, support
+Inventory Mgr  → dashboard, products, inventory, purchases, suppliers, reports, tasks, notifications, profile, support
+HR Manager     → dashboard, employees, attendance, payroll, reports, tasks, team, profile, support
+Custom Role    → dashboard, sales, products, customers, reports, tasks, profile, support
+Permission catalog (matrix): Sales (view/create/edit/cancel/use POS) · Inventory (view/adjust/transfer/count) · Purchases (view/create/approve) · Finance (view/approve/journal) · People (manage employees/run payroll/manage attendance) · Administration (view reports/manage settings/manage team).
+
+7. BUSINESS LOGIC (formulas — ha ka bixin sidaan)
+round2(n) = Math.round(n*100)/100
+computeTotals(items, {orderDiscount=0, shipping=0}):
+  subtotal = Σ(qty*price) ; discount = Σ(item.discount) + orderDiscount
+  tax = Σ(item.tax) ; total = round2(subtotal - discount + tax + shipping)
+saleCost(sale) = Σ(item.qty * item.cost)
+grossProfit    = revenue - saleCost
+netProfit      = grossProfit - expenses
+margin         = netProfit / revenue * 100
+paid >= total → "Paid" | paid > 0 → "Partial" | else "Unpaid"
+available stock = onHand - reserved ; low stock = available <= reorder
+Ageing buckets: 0–30, 31–60, 61–90, 90+ days past due. Change % = (current - previous)/previous*100 (previous = same length window before).
+
+Money display: money(usdAmount, currency, {compact}) → $1,234.56, Sh 703,000, compact $12.3K.
+
+8. DATA MODEL (collections — 50+)
+organizations, branches, warehouses, products, categories, brands, units, customers, customerGroups, suppliers, supplierGroups, employees, departments, sales, quotations, returns, purchases, purchaseOrders, expenses, expenseCategories, accounts, transactions, journals, accountTransfers, assets, services, serviceOrders, bookings, reviews, tasks, notifications, auditLogs, tickets, stockMovements, adjustments, transfers, stockCounts, batches, payrollRuns, advances, commissions, attendance, leaveRequests, shifts, members, invitations, subscriptionInvoices, cashSessions, priceLists, plans, settings, periods
+
+Sample records (seed): 26 products (beverages, groceries, home care, electronics, stationery, dairy) · 14 customers · 8 suppliers · staff (Management/Finance/Sales/Warehouse) · 3 organizations with their own branches/warehouses · sales last 90 days · VAT 5%.
+
+Field examples:
+
+product  { id, orgId, name, sku, barcode, category, brand, unit, supplierId, cost, price,
+           wholesale, taxRate, reorder, totalStock, reserved, status }
+sale     { id, orgId, invoiceNo, branchId, customerId, salespersonId, date, items[],
+           subtotal, discount, tax, total, paid, balance, status, paymentMethod, channel, dueDate, note }
+item     { productId, name, qty, price, cost, discount, tax, total }
+customer { id, name, contact, phone, email, group, creditLimit, balance, loyaltyPoints, status }
+employee { id, name, title, department, branchId, employmentType, salary, startDate, phone, email }
+9. FILE STRUCTURE
+src/
+├── routes/
+│   ├── index.jsx                  → redirect dashboard
+│   ├── business.jsx               → layout wrapper (sidebar+header+footer)
+│   ├── business/index.jsx
+│   ├── business/dashboard.jsx
+│   ├── business/$.jsx             → generic module router (resolveModule)
+│   ├── business/sales/new.jsx     business/sales/detail.$id.jsx
+│   ├── business/pos/terminal.jsx  business/products/add.jsx
+│   ├── business/products/detail.$id.jsx
+│   ├── business/purchases/new.jsx business/expenses/add.jsx
+│   └── business_.login.jsx  business_.verify.jsx  business_.forgot-password.jsx
+│       business_.reset-password.jsx  business_.select-organization.jsx
+├── components/
+│   ├── business/  Sidebar, TopHeader, BusinessLayout, PageHeader, KPICard, ChartCard,
+│   │              DataTable, FilterBar, EmptyState, StatusBadge, Money, Guard,
+│   │              ModulePage, RecordFormPage, AuthShell, charts.jsx
+│   ├── dashboard/ KpiGrid, AlertPanel, ActivityFeed, TopProducts
+│   ├── sales/     SaleWorkspace, InvoiceDetail, CashRegister
+│   ├── pos/       PosTerminal
+│   ├── products/  ProductForm, ProductDetail, BarcodeGenerator
+│   ├── purchases/ PurchaseForm
+│   ├── trade/     PartyDetail (customer/supplier)
+│   ├── finance/   Statements (cashbook/GL/trial/P&L/BS/cashflow), JournalEntryPage
+│   ├── people/    EmployeeDetail, AttendanceCheck, PermissionMatrix, TaskCalendar
+│   ├── ops/       NotificationsPage, ProfilePage, SettingsPage, SupportPage, BranchDetail
+│   └── ui/        (shadcn: button, card, input, select, dialog, table, tabs, sheet, …)
+├── data/
+│   ├── seed.js                    → deterministic demo dataset
+│   └── modules/                   → sales.jsx, catalog.jsx, trade.jsx, finance.jsx,
+│                                    people.jsx, insight.jsx, index.js (MODULES map)
+├── lib/
+│   ├── app-context.jsx            → user, org, branch, role, theme, lang, currency
+│   ├── data-store.jsx             → all CRUD actions + computed view
+│   ├── derive.js                  → metrics, trends, stock, ageing
+│   ├── format.js                  → money/date/status tones/CSV
+│   ├── nav.js                     → NAV tree, roles, permissions
+│   ├── table-kit.jsx              → column helpers (title/text/money/status/ref…)
+│   └── module-metrics.js
+└── index.css                      → design tokens
+10. PROMPT-KA LOOGU DIRAAYO ANTIGRAVITY (nuqul)
+Build a production-ready multi-tenant business management portal called GanacsiPro (React 19 + Vite + TanStack Router + Tailwind + shadcn/ui + lucide-react + recharts). Follow the design system exactly: primary hsl(220 87% 51%) (#155EEF), background hsl(220 33% 98%), foreground hsl(222 39% 14%), success hsl(152 76% 36%), warning hsl(38 92% 50%), info hsl(192 91% 36%), destructive hsl(0 68% 56%), border hsl(214 33% 93%), radius 14px, plus full dark mode. Fonts: Plus Jakarta Sans (headings, 700–800) + Inter (body). Cards = white, 12px radius, 1px border, very soft shadow. Dense, calm, enterprise SaaS look — never playful. Shell: fixed 260px collapsible sidebar with brand mark, menu search and 22 collapsible groups (Dashboard, Sales, POS, Products, Inventory, Purchases, Suppliers, Customers, Debts, Finance, Expenses, Employees, Attendance, Payroll, Assets, Services, Tasks, Reports, AI Assistant, Operations, Subscription, Settings, Account), sticky 64px header with breadcrumb, global search, branch switcher, Create menu, notifications, theme and language toggles, user menu. Mobile: sidebar becomes a drawer. Reusable page template for every module: header (breadcrumb + title + description + date range + primary create button), 4 KPI cards with trend arrows and colored icon tiles, optional 2 chart cards, then a data table with search, dropdown filters, column hiding, CSV export, pagination (8 rows), status badges, row-action menus and a create dialog. Implement all 130 pages, all detail pages, all form pages, the full-page POS terminal, the dashboard with 9 customizable widgets, finance statements (cashbook, journal entries, general ledger, trial balance, P&L, balance sheet, cash flow), permission matrix, activity log, notifications centre and settings. Data: a deterministic seed dataset (3 organizations, products, customers, suppliers, employees, 90 days of sales/purchases/expenses) with every number computed by selectors — no hardcoded figures in components. Auth: 4 demo accounts (owner/manager/accountant/cashier, password ganacsi2026), role-based module access, org selection, session in localStorage. Currency USD base with SOS/SLS/EUR/GBP/AED conversion, VAT 5%

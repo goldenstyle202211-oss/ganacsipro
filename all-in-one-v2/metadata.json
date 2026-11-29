@@ -1,0 +1,10 @@
+{
+  "name": "Remix Remix Remix Remix PixConvert",
+  "description": "Transform your uploaded images into a fully functional mobile application with ease.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
