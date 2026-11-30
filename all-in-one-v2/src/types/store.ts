@@ -171,6 +171,7 @@ export interface Unit {
   short: string;
   factor: number;
   unitCategory: string;
+  aliases?: string[];
   status?: 'active' | 'inactive';
 }
 
@@ -181,6 +182,7 @@ export interface WholesalePackUnit {
   unitCategory: string;
   baseUnitShort: string;
   factor: number;
+  aliases?: string[];
   status: 'active' | 'inactive';
 }
 

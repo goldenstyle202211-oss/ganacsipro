@@ -12,7 +12,18 @@ import { toast } from 'sonner';
 import { useBusiness } from '@/src/Business/lib/businessContext';
 import { resolveBranchWarehouse, resolveTargetBranchId, scopeStateToBranch } from '@/src/lib/branchFilter';
 import { isProductInChannel, isSaleInChannel } from '@/src/store/AppStore';
-import { computeRetailMargin, convertToBaseUnits } from '@/src/lib/productPricing';
+import {
+  computeCostPerBaseUnit,
+  computeRetailMargin,
+  computeTaxBreakdown,
+  convertToBaseUnits,
+  findWholesaleTierValidationError,
+} from '@/src/lib/productPricing';
+import { SEED_WHOLESALE_PACK_UNITS } from '@/src/data/seedCatalog';
+import {
+  SearchableUnitConversionField,
+  type SelectableUnitItem,
+} from '@/src/Business/components/ui/SearchableUnitConversionField';
 import { bizDate, exportExcel, exportInventoryReportPdf, exportTablePdf, initials } from '@/src/Business/lib/format';
 import { getStockState } from '@/src/lib/format';
 import { BizButton, BizInput, BizSelect, EmptyState, KPICard, ModalDialog, PageHeader, StatusBadge } from '@/src/Business/components/ui/Primitives';
@@ -942,11 +953,22 @@ export function ProductFormPage() {
   }, [s.units]);
 
   const activePackUnits = useMemo(() => {
-    const list = s.wholesalePackUnits.filter((w) => w.status !== 'inactive');
-    if (list.length > 0) return list;
-    return [
-      { id: 'wp-ctn', name: 'Carton', short: 'ctn', unitCategory: 'Wholesale Packaging', baseUnitShort: 'pc', factor: 24, status: 'active' as const },
-    ];
+    const map = new Map<string, (typeof s.wholesalePackUnits)[number]>();
+    s.wholesalePackUnits
+      .filter((w) => w.status !== 'inactive')
+      .forEach((w) => map.set(w.short.toLowerCase(), w));
+    SEED_WHOLESALE_PACK_UNITS.forEach((w) => {
+      const k = w.short.toLowerCase();
+      if (!map.has(k)) {
+        map.set(k, w);
+      } else {
+        const existingItem = map.get(k)!;
+        if (!existingItem.aliases && w.aliases) {
+          map.set(k, { ...existingItem, aliases: w.aliases });
+        }
+      }
+    });
+    return Array.from(map.values());
   }, [s.wholesalePackUnits]);
 
   const unitCategories = useMemo(() => {
@@ -1004,21 +1026,22 @@ export function ProductFormPage() {
       'Count'
   );
   const [unit, setUnit] = useState(existing?.unit || normalizedUnits[0]?.short || 'pc');
-  const [purchaseUnit, setPurchaseUnit] = useState(
-    existing?.purchaseUnit || existing?.wholesaleUnit || activePackUnits[0]?.short || existing?.unit || 'pc'
-  );
+  const [purchaseUnit, setPurchaseUnit] = useState(existing?.purchaseUnit || '');
   const [purchaseConversionRate, setPurchaseConversionRate] = useState(() => {
-    if (existing?.purchaseConversionRate) return String(existing.purchaseConversionRate);
-    if (existing?.wholesaleUnit && existing.unitsPerPack) return String(existing.unitsPerPack);
-    const matchedPack = activePackUnits[0];
-    return String(matchedPack?.factor || 1);
+    if (existing?.purchaseConversionRate && existing.purchaseConversionRate > 0) {
+      return String(existing.purchaseConversionRate);
+    }
+    return '1';
   });
   const [retailUnit, setRetailUnit] = useState(existing?.retailUnit || existing?.unit || normalizedUnits[0]?.short || 'pc');
   const [retailConversionRate, setRetailConversionRate] = useState(String(existing?.retailConversionRate || 1));
-  const [wholesaleUnit, setWholesaleUnit] = useState(existing?.wholesaleUnit || activePackUnits[0]?.short || 'ctn');
-  const [unitsPerPack, setUnitsPerPack] = useState(
-    String(existing?.unitsPerPack || activePackUnits[0]?.factor || 24)
-  );
+  const [wholesaleUnit, setWholesaleUnit] = useState(existing?.wholesaleUnit || '');
+  const [unitsPerPack, setUnitsPerPack] = useState(() => {
+    if (existing?.unitsPerPack && existing.unitsPerPack > 0) {
+      return String(existing.unitsPerPack);
+    }
+    return '1';
+  });
   const [unitConversions, setUnitConversions] = useState<ProductUnitConversion[]>(
     existing?.unitConversions || []
   );
@@ -1143,22 +1166,53 @@ export function ProductFormPage() {
     return filtered.length > 0 ? filtered : normalizedUnits;
   }, [normalizedUnits, unitCategory]);
 
-  const allSelectableUnitOptions = useMemo(() => {
-    const map = new Map<string, { short: string; label: string; factor: number }>();
-    normalizedUnits.forEach((u) => {
-      const k = u.short.toLowerCase();
-      if (!map.has(k)) map.set(k, { short: u.short, label: `${u.name} (${u.short})`, factor: Math.max(1, u.factor || 1) });
-    });
+  const searchableUnitOptions = useMemo<SelectableUnitItem[]>(() => {
+    const map = new Map<string, SelectableUnitItem>();
     activePackUnits.forEach((w) => {
       const k = w.short.toLowerCase();
-      if (!map.has(k)) map.set(k, { short: w.short, label: `${w.name} (${w.short}) · ${w.factor}×`, factor: Math.max(1, w.factor || 1) });
+      if (!map.has(k)) {
+        map.set(k, {
+          short: w.short,
+          name: w.name,
+          factor: Math.max(1, w.factor || 1),
+          aliases: w.aliases,
+          category: w.unitCategory,
+        });
+      }
+    });
+    normalizedUnits.forEach((u) => {
+      const k = u.short.toLowerCase();
+      if (!map.has(k)) {
+        map.set(k, {
+          short: u.short,
+          name: u.name,
+          factor: Math.max(1, u.factor || 1),
+          aliases: u.aliases,
+          category: u.unitCategory,
+        });
+      }
     });
     unitConversions.forEach((c) => {
       const k = c.unitShort.trim().toLowerCase();
-      if (k && !map.has(k)) map.set(k, { short: c.unitShort, label: `${c.unitName || c.unitShort} (${c.unitShort}) · ${c.conversionRate}×`, factor: Math.max(0.0001, c.conversionRate || 1) });
+      if (k && !map.has(k)) {
+        map.set(k, {
+          short: c.unitShort,
+          name: c.unitName || c.unitShort.toUpperCase(),
+          factor: Math.max(0.0001, c.conversionRate || 1),
+          category: 'Additional',
+        });
+      }
     });
     return Array.from(map.values());
   }, [normalizedUnits, activePackUnits, unitConversions]);
+
+  const allSelectableUnitOptions = useMemo(() => {
+    return searchableUnitOptions.map((item) => ({
+      short: item.short,
+      label: item.factor > 1 ? `${item.name} (${item.short}) · ${item.factor}×` : `${item.name} (${item.short})`,
+      factor: item.factor,
+    }));
+  }, [searchableUnitOptions]);
 
   const wordCount = useMemo(() => {
     const clean = description.trim();
@@ -1167,13 +1221,29 @@ export function ProductFormPage() {
   }, [description]);
 
   // Derived Pricing & Conversion Metrics
-  const safePurchaseRate = Math.max(0.0001, Number(purchaseConversionRate) || 1);
+  const safePurchaseRate = purchaseUnit.trim() ? Math.max(0.0001, Number(purchaseConversionRate) || 1) : 1;
   const safeRetailRate = Math.max(0.0001, Number(retailConversionRate) || 1);
-  const safeWholesalePackFactor = Math.max(1, Number(unitsPerPack) || 1);
-  const costPerBaseUnit = useMemo(() => {
-    const raw = Number(purchaseUnitCost) || 0;
-    return +(raw / safePurchaseRate).toFixed(4);
-  }, [purchaseUnitCost, safePurchaseRate]);
+  const safeWholesalePackFactor = wholesaleUnit.trim() ? Math.max(1, Number(unitsPerPack) || 1) : 1;
+
+  const purchaseUnitMeta = useMemo(
+    () => searchableUnitOptions.find((o) => o.short.toLowerCase() === purchaseUnit.trim().toLowerCase()),
+    [searchableUnitOptions, purchaseUnit]
+  );
+  const wholesaleUnitMeta = useMemo(
+    () => searchableUnitOptions.find((o) => o.short.toLowerCase() === wholesaleUnit.trim().toLowerCase()),
+    [searchableUnitOptions, wholesaleUnit]
+  );
+  const purchaseUnitDisplayName = purchaseUnit.trim()
+    ? purchaseUnitMeta?.name || purchaseUnit.toUpperCase()
+    : unit.toUpperCase();
+  const wholesaleUnitDisplayName = wholesaleUnit.trim()
+    ? wholesaleUnitMeta?.name || wholesaleUnit.toUpperCase()
+    : unit.toUpperCase();
+
+  const costPerBaseUnit = useMemo(
+    () => computeCostPerBaseUnit(Number(purchaseUnitCost) || 0, safePurchaseRate),
+    [purchaseUnitCost, safePurchaseRate]
+  );
 
   const retailBaseUnitPrice = useMemo(() => {
     const raw = Number(retailSellingPrice) || 0;
@@ -1186,6 +1256,29 @@ export function ProductFormPage() {
   );
 
   const packPreviewPrice = +((Number(wholesalePrice) || 0) * safeWholesalePackFactor).toFixed(2);
+
+  const duplicateConversionShorts = useMemo(() => {
+    const seen = new Set<string>();
+    const dupes = new Set<string>();
+    unitConversions.forEach((c) => {
+      const k = c.unitShort.trim().toLowerCase();
+      if (!k) return;
+      if (seen.has(k) || k === unit.trim().toLowerCase()) dupes.add(k);
+      seen.add(k);
+    });
+    return dupes;
+  }, [unitConversions, unit]);
+
+  const wholesaleTierValidationError = useMemo(
+    () => (sellingType !== 'retail' && allowQuantityPricing ? findWholesaleTierValidationError(wholesaleTiers) : null),
+    [sellingType, allowQuantityPricing, wholesaleTiers]
+  );
+
+  const taxPreview = useMemo(() => {
+    const sampleAmount = Number(retailSellingPrice) > 0 ? Number(retailSellingPrice) : 100;
+    const effectiveType = !applyTax || taxType === 'none' ? 'none' : taxType;
+    return computeTaxBreakdown(sampleAmount, Number(taxRate) || 0, effectiveType, applyTax);
+  }, [retailSellingPrice, applyTax, taxType, taxRate]);
 
   const openingUnitFactor = useMemo(() => {
     if (openingStockUnit.toLowerCase() === unit.toLowerCase()) return 1;
@@ -1543,8 +1636,20 @@ export function ProductFormPage() {
       toast.error('Retail Selling Price must be 0 or greater');
       return;
     }
+    if (sellingType !== 'wholesale' && Number(minRetailPrice) > effectiveRetail && effectiveRetail > 0) {
+      toast.error('Minimum Retail Price cannot exceed Retail Selling Price');
+      return;
+    }
     if (sellingType !== 'retail' && effectiveWholesale < 0) {
       toast.error('Wholesale Selling Price must be 0 or greater');
+      return;
+    }
+    if (sellingType !== 'retail' && Number(minWholesalePrice) > effectiveWholesale && effectiveWholesale > 0) {
+      toast.error('Minimum Wholesale Price cannot exceed Wholesale Selling Price');
+      return;
+    }
+    if (duplicateConversionShorts.size > 0) {
+      toast.error('Duplicate unit definitions found in Additional Packaging & Unit Conversions');
       return;
     }
 
@@ -1560,8 +1665,9 @@ export function ProductFormPage() {
             .sort((a, b) => a.minQty - b.minQty)
         : [];
 
-    if (sanitizedTiers.some((t) => t.maxQty !== null && t.maxQty < t.minQty)) {
-      toast.error('Wholesale price tier Maximum Qty must be greater than or equal to Minimum Qty');
+    const tierErr = sellingType !== 'retail' && allowQuantityPricing ? findWholesaleTierValidationError(sanitizedTiers) : null;
+    if (tierErr) {
+      toast.error(tierErr);
       return;
     }
 
@@ -1594,12 +1700,12 @@ export function ProductFormPage() {
         brand: brand.trim(),
         unitCategory,
         unit,
-        purchaseUnit: purchaseUnit || unit,
+        purchaseUnit: purchaseUnit.trim() || undefined,
         purchaseUnitCost: cleanPurchaseCost,
         purchaseConversionRate: safePurchaseRate,
         retailUnit: retailUnit || unit,
         retailConversionRate: safeRetailRate,
-        wholesaleUnit: sellingType === 'retail' ? existing?.wholesaleUnit : wholesaleUnit,
+        wholesaleUnit: sellingType === 'retail' ? existing?.wholesaleUnit : (wholesaleUnit.trim() || undefined),
         unitsPerPack: sellingType === 'retail' ? existing?.unitsPerPack : safeWholesalePackFactor,
         unitConversions: sanitizedConversions,
         description: description.trim() || undefined,
@@ -2021,42 +2127,6 @@ export function ProductFormPage() {
                   </select>
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground">Purchase Unit</label>
-                  <select
-                    value={purchaseUnit}
-                    onChange={(e) => {
-                      const short = e.target.value;
-                      setPurchaseUnit(short);
-                      const matched = allSelectableUnitOptions.find((u) => u.short.toLowerCase() === short.toLowerCase());
-                      if (short.toLowerCase() === unit.toLowerCase()) {
-                        setPurchaseConversionRate('1');
-                      } else if (matched && matched.factor >= 1) {
-                        setPurchaseConversionRate(String(matched.factor));
-                      }
-                    }}
-                    className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
-                  >
-                    {allSelectableUnitOptions.map((u) => (
-                      <option key={u.short} value={u.short}>{u.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground">
-                    Purchase Conversion Rate (1 {purchaseUnit.toUpperCase()} = ? {unit})
-                  </label>
-                  <input
-                    type="number"
-                    min={0.0001}
-                    step="any"
-                    value={purchaseConversionRate}
-                    onChange={(e) => setPurchaseConversionRate(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm tabular text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
-                  />
-                </div>
-
                 {sellingType !== 'wholesale' && (
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-foreground">Retail Selling Unit</label>
@@ -2080,56 +2150,56 @@ export function ProductFormPage() {
                     </select>
                   </div>
                 )}
+              </div>
+
+              {/* Connected Searchable Purchase & Wholesale Unit Selectors */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <SearchableUnitConversionField
+                  label="Purchase Unit"
+                  conversionLabel={`Purchase Conversion Rate (1 ${purchaseUnitDisplayName} = ? ${unit.toUpperCase()})`}
+                  placeholder="Search or select purchase unit..."
+                  baseUnitShort={unit}
+                  selectedShort={purchaseUnit}
+                  conversionRate={purchaseConversionRate}
+                  options={searchableUnitOptions}
+                  onSelectUnit={(short, defaultFactor) => {
+                    setPurchaseUnit(short);
+                    setPurchaseConversionRate(String(defaultFactor));
+                  }}
+                  onChangeConversionRate={(rate) => setPurchaseConversionRate(rate)}
+                  onClearUnit={() => {
+                    setPurchaseUnit('');
+                    setPurchaseConversionRate('1');
+                  }}
+                  helperText={`Leave empty to purchase in Base Unit (${unit.toUpperCase()}), or search e.g. Carton, Case, Crate.`}
+                />
 
                 {sellingType !== 'retail' && (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-semibold text-foreground">Wholesale Selling Unit</label>
-                      <button
-                        type="button"
-                        onClick={openPackModal}
-                        className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <PlusCircle className="h-3.5 w-3.5" />
-                        Add Pack Units
-                      </button>
-                    </div>
-                    <select
-                      value={wholesaleUnit}
-                      onChange={(e) => {
-                        const short = e.target.value;
-                        setWholesaleUnit(short);
-                        const matched = activePackUnits.find((w) => w.short.toLowerCase() === short.toLowerCase());
-                        if (matched && matched.factor >= 1) setUnitsPerPack(String(matched.factor));
-                      }}
-                      className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
-                    >
-                      {activePackUnits.map((w) => (
-                        <option key={w.id} value={w.short}>
-                          {w.name} ({w.short.toUpperCase()}) · {w.factor}×
-                        </option>
-                      ))}
-                      {wholesaleUnit && !activePackUnits.some((w) => w.short.toLowerCase() === wholesaleUnit.toLowerCase()) && (
-                        <option value={wholesaleUnit}>{wholesaleUnit.toUpperCase()}</option>
-                      )}
-                    </select>
-                  </div>
-                )}
-
-                {sellingType !== 'retail' && (
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-foreground">
-                      Conversion Rate (1 {wholesaleUnit.toUpperCase()} = ? {unit})
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={unitsPerPack}
-                      onChange={(e) => setUnitsPerPack(e.target.value)}
-                      className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm tabular text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
-                    />
-                  </div>
+                  <SearchableUnitConversionField
+                    label="Wholesale Unit"
+                    conversionLabel={`Wholesale Conversion Rate (1 ${wholesaleUnitDisplayName} = ? ${unit.toUpperCase()})`}
+                    placeholder="Search or select wholesale unit..."
+                    baseUnitShort={unit}
+                    selectedShort={wholesaleUnit}
+                    conversionRate={unitsPerPack}
+                    options={searchableUnitOptions}
+                    onSelectUnit={(short, defaultFactor) => {
+                      setWholesaleUnit(short);
+                      setUnitsPerPack(String(defaultFactor));
+                    }}
+                    onChangeConversionRate={(rate) => setUnitsPerPack(rate)}
+                    onClearUnit={() => {
+                      setWholesaleUnit('');
+                      setUnitsPerPack('1');
+                    }}
+                    actionButton={{
+                      label: 'Add Pack Units',
+                      onClick: openPackModal,
+                    }}
+                    minRate={1}
+                    rateStep="1"
+                    helperText={`Search or select a wholesale packaging unit (e.g. Carton, Case, Crate).`}
+                  />
                 )}
               </div>
 
@@ -2140,23 +2210,40 @@ export function ProductFormPage() {
                     Base Unit: <strong className="uppercase">{unit}</strong>
                   </span>
                   <span>
-                    Purchase: <strong className="tabular">1 {purchaseUnit.toUpperCase()} = {safePurchaseRate} {unit}</strong>
+                    Purchase:{' '}
+                    <strong className="tabular">
+                      {purchaseUnit.trim()
+                        ? `1 ${purchaseUnitDisplayName} = ${safePurchaseRate} ${unit.toUpperCase()}`
+                        : `Base Unit (1 ${unit.toUpperCase()})`}
+                    </strong>
                   </span>
                   {sellingType !== 'wholesale' && (
                     <span>
-                      Retail: <strong className="tabular">1 {retailUnit.toUpperCase()} = {safeRetailRate} {unit}</strong>
+                      Retail: <strong className="tabular">1 {retailUnit.toUpperCase()} = {safeRetailRate} {unit.toUpperCase()}</strong>
                     </span>
                   )}
                   {sellingType !== 'retail' && (
                     <span>
-                      Wholesale: <strong className="tabular">1 {wholesaleUnit.toUpperCase()} = {safeWholesalePackFactor} {unit}</strong>
+                      Wholesale:{' '}
+                      <strong className="tabular">
+                        {wholesaleUnit.trim()
+                          ? `1 ${wholesaleUnitDisplayName} = ${safeWholesalePackFactor} ${unit.toUpperCase()}`
+                          : `Base Unit (1 ${unit.toUpperCase()})`}
+                      </strong>
                     </span>
                   )}
                 </div>
                 <span className="text-muted-foreground font-medium">
-                  All inventory quantities automatically convert into Base Unit ({unit}) before updating stock.
+                  All inventory quantities automatically convert into Base Unit ({unit.toUpperCase()}) before updating stock.
                 </span>
               </div>
+
+              {duplicateConversionShorts.size > 0 && (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-medium flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  Duplicate unit short code detected ({Array.from(duplicateConversionShorts).join(', ').toUpperCase()}). Each additional unit must be unique and different from the Base Unit.
+                </div>
+              )}
 
               {/* Additional Unit Conversions */}
               <div className="space-y-2.5">
@@ -2304,13 +2391,18 @@ export function ProductFormPage() {
                 <>
                   {/* B. Purchase Cost */}
                   <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
-                    <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                      B. Purchase Cost
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                        B. Purchase Cost
+                      </div>
+                      <span className="text-xs font-semibold text-primary tabular">
+                        ${(Number(purchaseUnitCost) || 0).toFixed(2)} ÷ {safePurchaseRate} {unit.toUpperCase()} = ${costPerBaseUnit.toFixed(4)} / {unit.toUpperCase()}
+                      </span>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-foreground">
-                          Purchase Cost Price ($ / {purchaseUnit.toUpperCase()}) <span className="text-rose-500">*</span>
+                          Purchase Cost Price ($ / {purchaseUnitDisplayName}) <span className="text-rose-500">*</span>
                         </label>
                         <input
                           type="number"
@@ -2324,34 +2416,28 @@ export function ProductFormPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-foreground">Purchase Unit</label>
-                        <select
-                          value={purchaseUnit}
-                          onChange={(e) => {
-                            const short = e.target.value;
-                            setPurchaseUnit(short);
-                            const matched = allSelectableUnitOptions.find((u) => u.short.toLowerCase() === short.toLowerCase());
-                            if (short.toLowerCase() === unit.toLowerCase()) setPurchaseConversionRate('1');
-                            else if (matched && matched.factor >= 1) setPurchaseConversionRate(String(matched.factor));
-                          }}
-                          className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
-                        >
-                          {allSelectableUnitOptions.map((u) => (
-                            <option key={u.short} value={u.short}>{u.label}</option>
-                          ))}
-                        </select>
+                        <label className="text-xs font-semibold text-foreground">Connected Purchase Unit</label>
+                        <input
+                          readOnly
+                          value={
+                            purchaseUnit.trim()
+                              ? `${purchaseUnitDisplayName} (${purchaseUnit.toUpperCase()}) · ${safePurchaseRate}×`
+                              : `Base Unit (${unit.toUpperCase()}) · 1×`
+                          }
+                          className="h-10 w-full rounded-lg border border-border bg-background/70 px-3 text-sm text-muted-foreground"
+                        />
                       </div>
 
                       <div className="space-y-1.5">
                         <label className="text-xs font-semibold text-foreground">
-                          Cost Per Base Unit ($ / {unit})
+                          Cost Per Base Unit ($ / {unit.toUpperCase()})
                         </label>
                         <div className="h-10 rounded-lg border border-border bg-background/80 px-3 flex items-center justify-between text-sm tabular">
                           <span className="font-bold text-foreground">
                             ${costPerBaseUnit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                           </span>
                           <span className="text-[11px] text-muted-foreground">
-                            ÷ {safePurchaseRate} {unit}
+                            ÷ {safePurchaseRate} {unit.toUpperCase()}
                           </span>
                         </div>
                       </div>
@@ -2361,8 +2447,13 @@ export function ProductFormPage() {
                   {/* C. Retail Pricing */}
                   {sellingType !== 'wholesale' && (
                     <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
-                      <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                        C. Retail Pricing
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                          C. Retail Pricing
+                        </div>
+                        <span className="text-xs text-muted-foreground tabular">
+                          Cost Per Selling Unit: <strong className="text-foreground">${retailMargin.unitCost.toFixed(4)}</strong>
+                        </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div className="space-y-1.5">
@@ -2382,7 +2473,7 @@ export function ProductFormPage() {
 
                         <div className="space-y-1.5">
                           <label className="text-xs font-semibold text-foreground">
-                            Minimum Retail Price ($ / {unit})
+                            Minimum Retail Price ($ / {unit.toUpperCase()})
                           </label>
                           <input
                             type="number"
@@ -2395,26 +2486,39 @@ export function ProductFormPage() {
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-foreground">Retail Unit</label>
+                          <label className="text-xs font-semibold text-foreground">Retail Selling Unit</label>
                           <input
                             readOnly
-                            value={`${retailUnit.toUpperCase()} (${safeRetailRate} ${unit})`}
+                            value={`${retailUnit.toUpperCase()} (${safeRetailRate} ${unit.toUpperCase()})`}
                             className="h-10 w-full rounded-lg border border-border bg-background/70 px-3 text-sm text-muted-foreground"
                           />
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-foreground">Retail Profit Margin</label>
+                          <label className="text-xs font-semibold text-foreground">Profit, Margin &amp; Markup</label>
                           <div className="h-10 rounded-lg border border-border bg-background/80 px-3 flex items-center justify-between text-xs tabular">
                             <span className={`font-bold ${retailMargin.profit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                               {retailMargin.profit >= 0 ? `+$${retailMargin.profit.toFixed(2)}` : `-$${Math.abs(retailMargin.profit).toFixed(2)}`}
                             </span>
-                            <span className="font-semibold text-foreground">
-                              {retailMargin.marginPct}% margin ({retailMargin.markupPct}% markup)
+                            <span className={`font-semibold ${retailMargin.profit >= 0 ? 'text-foreground' : 'text-rose-600'}`}>
+                              {retailMargin.marginPct}% margin · {retailMargin.markupPct}% markup
                             </span>
                           </div>
                         </div>
                       </div>
+
+                      {Number(minRetailPrice) > retailBaseUnitPrice && retailBaseUnitPrice > 0 && (
+                        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-medium flex items-center gap-2">
+                          <AlertTriangle className="h-4 w-4 shrink-0" />
+                          Minimum Retail Price (${Number(minRetailPrice).toFixed(2)}) cannot exceed Retail Selling Price (${retailBaseUnitPrice.toFixed(2)} / {unit.toUpperCase()}).
+                        </div>
+                      )}
+                      {retailMargin.profit < 0 && (Number(retailSellingPrice) > 0 || costPerBaseUnit > 0) && (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 font-medium flex items-center gap-2">
+                          <AlertTriangle className="h-4 w-4 shrink-0" />
+                          Warning: Retail Selling Price is below Cost Per Selling Unit (${retailMargin.unitCost.toFixed(2)}), resulting in negative profit (-${Math.abs(retailMargin.profit).toFixed(2)}).
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -2423,17 +2527,19 @@ export function ProductFormPage() {
                     <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                          D. Wholesale Pricing
+                          D. Wholesale Pricing (Per Base Unit: {unit.toUpperCase()})
                         </div>
                         <span className="text-xs font-semibold text-primary tabular">
-                          1 {wholesaleUnit.toUpperCase()} ({safeWholesalePackFactor} {unit}) = ${packPreviewPrice.toFixed(2)}
+                          {wholesaleUnit.trim()
+                            ? `1 ${wholesaleUnitDisplayName} (${safeWholesalePackFactor} ${unit.toUpperCase()}) = $${packPreviewPrice.toFixed(2)}`
+                            : `1 ${unit.toUpperCase()} = $${(Number(wholesalePrice) || 0).toFixed(2)}`}
                         </span>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div className="space-y-1.5">
                           <label className="text-xs font-semibold text-foreground">
-                            Wholesale Selling Price ($ / {unit}) <span className="text-rose-500">*</span>
+                            Wholesale Selling Price ($ / {unit.toUpperCase()}) <span className="text-rose-500">*</span>
                           </label>
                           <input
                             type="number"
@@ -2447,17 +2553,21 @@ export function ProductFormPage() {
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-foreground">Wholesale Unit</label>
+                          <label className="text-xs font-semibold text-foreground">Connected Wholesale Unit</label>
                           <input
                             readOnly
-                            value={`${wholesaleUnit.toUpperCase()} (${safeWholesalePackFactor} ${unit})`}
+                            value={
+                              wholesaleUnit.trim()
+                                ? `${wholesaleUnitDisplayName} (${wholesaleUnit.toUpperCase()}) · ${safeWholesalePackFactor}×`
+                                : `Base Unit (${unit.toUpperCase()}) · 1×`
+                            }
                             className="h-10 w-full rounded-lg border border-border bg-background/70 px-3 text-sm text-muted-foreground"
                           />
                         </div>
 
                         <div className="space-y-1.5">
                           <label className="text-xs font-semibold text-foreground">
-                            Minimum Wholesale Qty ({unit})
+                            Minimum Wholesale Qty ({unit.toUpperCase()})
                           </label>
                           <input
                             type="number"
@@ -2471,7 +2581,7 @@ export function ProductFormPage() {
 
                         <div className="space-y-1.5">
                           <label className="text-xs font-semibold text-foreground">
-                            Minimum Wholesale Price ($ / {unit})
+                            Minimum Wholesale Price ($ / {unit.toUpperCase()})
                           </label>
                           <input
                             type="number"
@@ -2483,6 +2593,25 @@ export function ProductFormPage() {
                           />
                         </div>
                       </div>
+
+                      {Number(minWholesalePrice) > Number(wholesalePrice) && Number(wholesalePrice) > 0 && (
+                        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-medium flex items-center gap-2">
+                          <AlertTriangle className="h-4 w-4 shrink-0" />
+                          Minimum Wholesale Price (${Number(minWholesalePrice).toFixed(2)}) cannot exceed Wholesale Selling Price (${Number(wholesalePrice).toFixed(2)}).
+                        </div>
+                      )}
+                      {Number(minWholesalePrice) > 0 && Number(minWholesalePrice) < costPerBaseUnit && (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 font-medium flex items-center gap-2">
+                          <AlertTriangle className="h-4 w-4 shrink-0" />
+                          Warning: Minimum Wholesale Price (${Number(minWholesalePrice).toFixed(2)}) is below Cost Per Base Unit (${costPerBaseUnit.toFixed(2)}).
+                        </div>
+                      )}
+                      {wholesaleTierValidationError && (
+                        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 font-medium flex items-center gap-2">
+                          <AlertTriangle className="h-4 w-4 shrink-0" />
+                          {wholesaleTierValidationError}
+                        </div>
+                      )}
 
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                         <label className="inline-flex items-center gap-2.5 text-sm font-medium text-foreground cursor-pointer">
@@ -2831,6 +2960,28 @@ export function ProductFormPage() {
                     />
                   </div>
                 </div>
+
+                {/* Live Tax Calculation Preview */}
+                <div className="rounded-xl border border-border bg-muted/20 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <span className="text-muted-foreground font-medium">
+                    {!applyTax || taxType === 'none'
+                      ? 'Tax disabled (Exempt): No tax will be added.'
+                      : taxType === 'inclusive'
+                      ? `Inclusive (${Number(taxRate) || 0}%): Tax = Total × ${Number(taxRate) || 0} / (100 + ${Number(taxRate) || 0})`
+                      : `Exclusive (${Number(taxRate) || 0}%): Tax = Subtotal × ${Number(taxRate) || 0} / 100`}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-4 tabular text-foreground">
+                    <span>
+                      Subtotal: <strong>${taxPreview.subtotal.toFixed(2)}</strong>
+                    </span>
+                    <span>
+                      Tax: <strong className="text-primary">${taxPreview.taxAmount.toFixed(2)}</strong>
+                    </span>
+                    <span>
+                      Total: <strong>${taxPreview.total.toFixed(2)}</strong>
+                    </span>
+                  </div>
+                </div>
               </div>
 
               {/* F. Inventory Configuration */}
@@ -2957,6 +3108,47 @@ export function ProductFormPage() {
                     </select>
                   </div>
                 </div>
+
+                {trackInventory && (
+                  <div className="rounded-xl border border-border bg-muted/20 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
+                      <span>
+                        Stock Status:{' '}
+                        <strong
+                          className={
+                            convertedBaseStock <= 0
+                              ? 'text-rose-600'
+                              : convertedBaseStock <= Number(minStock || 0)
+                              ? 'text-amber-600'
+                              : convertedBaseStock <= Number(reorderLevel || 0)
+                              ? 'text-amber-600'
+                              : Number(maxStock || 0) > 0 && convertedBaseStock > Number(maxStock || 0)
+                              ? 'text-amber-600'
+                              : 'text-emerald-600'
+                          }
+                        >
+                          {convertedBaseStock <= 0
+                            ? 'Out of Stock'
+                            : convertedBaseStock <= Number(minStock || 0)
+                            ? 'Low Stock Alert'
+                            : convertedBaseStock <= Number(reorderLevel || 0)
+                            ? 'Reorder Alert'
+                            : Number(maxStock || 0) > 0 && convertedBaseStock > Number(maxStock || 0)
+                            ? 'Above Maximum Stock'
+                            : 'Healthy Stock'}
+                        </strong>
+                      </span>
+                      {Number(maxStock || 0) > 0 && Number(minStock || 0) > Number(maxStock || 0) && (
+                        <span className="text-rose-600 font-semibold">
+                          (Minimum Stock exceeds Maximum Stock)
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-muted-foreground tabular">
+                      Min: {Number(minStock || 0)} · Reorder: {Number(reorderLevel || 0)} · Max: {Number(maxStock || 0)} {unit.toUpperCase()}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           )}

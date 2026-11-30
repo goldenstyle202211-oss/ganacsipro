@@ -21,22 +21,24 @@ export const SEED_BRANDS: Brand[] = [
 ];
 
 export const SEED_UNITS: Unit[] = [
-  { id: 'u-pc', name: 'Piece', short: 'pc', factor: 1, unitCategory: 'Count', status: 'active' },
-  { id: 'u-kg', name: 'Kilogram', short: 'kg', factor: 1, unitCategory: 'Weight', status: 'active' },
-  { id: 'u-g', name: 'Gram', short: 'g', factor: 1, unitCategory: 'Weight', status: 'active' },
-  { id: 'u-ltr', name: 'Liter', short: 'ltr', factor: 1, unitCategory: 'Volume', status: 'active' },
-  { id: 'u-ml', name: 'Milliliter', short: 'ml', factor: 1, unitCategory: 'Volume', status: 'active' },
-  { id: 'u-bag', name: 'Bag', short: 'bag', factor: 1, unitCategory: 'Bulk', status: 'active' },
-  { id: 'u-m', name: 'Meter', short: 'm', factor: 1, unitCategory: 'Length', status: 'active' },
+  { id: 'u-pc', name: 'Piece', short: 'pc', factor: 1, unitCategory: 'Count', aliases: ['pcs', 'each', 'unit', 'item'], status: 'active' },
+  { id: 'u-kg', name: 'Kilogram', short: 'kg', factor: 1, unitCategory: 'Weight', aliases: ['kilo', 'kilograms'], status: 'active' },
+  { id: 'u-g', name: 'Gram', short: 'g', factor: 1, unitCategory: 'Weight', aliases: ['grams', 'gm'], status: 'active' },
+  { id: 'u-ltr', name: 'Liter', short: 'ltr', factor: 1, unitCategory: 'Volume', aliases: ['litre', 'l', 'liters'], status: 'active' },
+  { id: 'u-ml', name: 'Milliliter', short: 'ml', factor: 1, unitCategory: 'Volume', aliases: ['millilitre'], status: 'active' },
+  { id: 'u-bag', name: 'Bag', short: 'bag', factor: 1, unitCategory: 'Bulk', aliases: ['pouch'], status: 'active' },
+  { id: 'u-m', name: 'Meter', short: 'm', factor: 1, unitCategory: 'Length', aliases: ['metre', 'mtr'], status: 'active' },
 ];
 
 export const SEED_WHOLESALE_PACK_UNITS: WholesalePackUnit[] = [
-  { id: 'wp-ctn', name: 'Carton', short: 'ctn', unitCategory: 'Wholesale Packaging', baseUnitShort: 'pc', factor: 24, status: 'active' },
-  { id: 'wp-box', name: 'Box', short: 'box', unitCategory: 'Wholesale Packaging', baseUnitShort: 'pc', factor: 12, status: 'active' },
-  { id: 'wp-pack', name: 'Pack', short: 'pack', unitCategory: 'Packaging', baseUnitShort: 'pc', factor: 6, status: 'active' },
-  { id: 'wp-dz', name: 'Dozen', short: 'dz', unitCategory: 'Packaging', baseUnitShort: 'pc', factor: 12, status: 'active' },
-  { id: 'wp-sack', name: 'Sack', short: 'sack', unitCategory: 'Bulk Packaging', baseUnitShort: 'kg', factor: 50, status: 'active' },
-  { id: 'wp-plt', name: 'Pallet', short: 'plt', unitCategory: 'Wholesale Packaging', baseUnitShort: 'pc', factor: 120, status: 'active' },
+  { id: 'wp-ctn', name: 'Carton', short: 'ctn', unitCategory: 'Wholesale Packaging', baseUnitShort: 'pc', factor: 24, aliases: ['carton', 'master carton', 'cardboard'], status: 'active' },
+  { id: 'wp-cs', name: 'Case', short: 'cs', unitCategory: 'Wholesale Packaging', baseUnitShort: 'pc', factor: 12, aliases: ['case', 'pack case'], status: 'active' },
+  { id: 'wp-crt', name: 'Crate', short: 'crt', unitCategory: 'Wholesale Packaging', baseUnitShort: 'pc', factor: 48, aliases: ['crate', 'tray'], status: 'active' },
+  { id: 'wp-box', name: 'Box', short: 'box', unitCategory: 'Wholesale Packaging', baseUnitShort: 'pc', factor: 12, aliases: ['bx', 'inner box'], status: 'active' },
+  { id: 'wp-pack', name: 'Pack', short: 'pack', unitCategory: 'Packaging', baseUnitShort: 'pc', factor: 6, aliases: ['pk', 'packet', 'bundle'], status: 'active' },
+  { id: 'wp-dz', name: 'Dozen', short: 'dz', unitCategory: 'Packaging', baseUnitShort: 'pc', factor: 12, aliases: ['doz', 'twelve'], status: 'active' },
+  { id: 'wp-sack', name: 'Sack', short: 'sack', unitCategory: 'Bulk Packaging', baseUnitShort: 'kg', factor: 50, aliases: ['bag', 'bale'], status: 'active' },
+  { id: 'wp-plt', name: 'Pallet', short: 'plt', unitCategory: 'Wholesale Packaging', baseUnitShort: 'pc', factor: 120, aliases: ['skid', 'pallet'], status: 'active' },
 ];
 
 export const SEED_PRODUCTS: Product[] = [];

@@ -120,6 +120,19 @@ function getProductUnitOptions(
     { short: baseShort, name: `${baseUnitRecord?.name || baseShort.toUpperCase()} (Base)`, factor: 1, unitCategory: baseCat },
   ];
 
+  if (channel === 'retail' && product.retailUnit && (product.retailConversionRate || 0) > 1) {
+    const rtShort = product.retailUnit;
+    if (rtShort.toLowerCase() !== baseShort.toLowerCase()) {
+      const packMeta = storePackUnits.find((w) => w.short.toLowerCase() === rtShort.toLowerCase());
+      options.push({
+        short: rtShort,
+        name: `${packMeta?.name || rtShort.toUpperCase()} (×${product.retailConversionRate || packMeta?.factor || 1})`,
+        factor: Math.max(0.0001, Number(product.retailConversionRate) || packMeta?.factor || 1),
+        unitCategory: packMeta?.unitCategory || 'Packaging',
+      });
+    }
+  }
+
   if (channel === 'wholesale' && product.wholesaleUnit && (product.unitsPerPack || 0) >= 1) {
     const wsShort = product.wholesaleUnit;
     if (wsShort.toLowerCase() !== baseShort.toLowerCase()) {
