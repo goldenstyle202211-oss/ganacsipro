@@ -1,20 +1,14 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# GanacsiPro (All-in-One v2)
 
-# Run and deploy your AI Studio app
+All-in-One Business Management & POS Platform built with React, TypeScript, Vite, and Supabase.
 
-This contains everything you need to run your app locally.
-
-View your app in AI Studio: https://ai.studio/apps/0c64e036-b808-4f9e-bc4f-c3f2a56ff7f2
+## Prerequisites
+- **Node.js** (or **Bun**)
+- A **Supabase** project
+- A **Google Gemini API** key (for AI features)
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+1. **Install dependencies:**
+   ```bash
+   npm install
