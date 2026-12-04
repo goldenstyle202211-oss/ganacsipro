@@ -6,6 +6,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { AppProvider } from '@/src/store/AppStore';
 import { BusinessPortalRouter } from '@/src/Business/routes/BusinessRoutes';
 import { AdminRoutes } from '@/src/Admin/routes/AdminRoutes';
@@ -327,6 +328,7 @@ export default function App() {
         </Routes>
       </BrowserRouter>
       <Toaster position="top-center" richColors />
+      <SpeedInsights />
     </AppProvider>
   );
 }
